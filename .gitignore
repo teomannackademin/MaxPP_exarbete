@@ -1,0 +1,8 @@
+*.vhd
+*.vhdx
+*.iso
+MaxPPVM*
+*.vmcx
+*.vmsd
+*.vmgs
+*.VMRS
