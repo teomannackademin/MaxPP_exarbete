@@ -53,3 +53,25 @@ Start-VM -Name 'MaxPPVM1'
 
 
 # Get-Command -Module hyper-v | Out-GridView
+
+$DCVM = "MaxPPVM1"
+
+# Start the Domain Controller VM
+Start-VM -Name $DCVM
+
+# Wait until VM is running
+do {
+    Start-Sleep -Seconds 2
+    $VMState = (Get-VM -Name $DCVM).State
+} until ($VMState -eq "Running")
+
+Write-Host "Domain Controller VM is running!"
+
+# Run DC installation script
+$DCScript = Join-Path $PSScriptRoot "Roles\DC.ps1"
+
+& $DCScript `
+    -VMName $DCVM `
+    -DomainName "maxpp.local" `
+    -NetBIOSName "MAXPP" `
+    -PCName "DCMaxPP"
