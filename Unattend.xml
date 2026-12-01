@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="oobeSystem" wasPassProcessed="true">
+    <!-- Language, Region and Keyboard -->
+    <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <InputLocale>041D:0000041D</InputLocale>
+      <SystemLocale>sv-SE</SystemLocale>
+      <UILanguage>en-US</UILanguage>
+      <UserLocale>sv-SE</UserLocale>
+    </component>
+    <!-- Windows Setup -->
+    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
+      <OOBE>
+        <HideEULAPage>true</HideEULAPage>
+      </OOBE>
+      <UserAccounts>
+        <AdministratorPassword>*SENSITIVE*DATA*DELETED*</AdministratorPassword>
+      </UserAccounts>
+    </component>
+  </settings>
+</unattend>
