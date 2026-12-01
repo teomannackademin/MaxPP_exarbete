@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <unattend xmlns="urn:schemas-microsoft-com:unattend">
-  <settings pass="oobeSystem" wasPassProcessed="true">
+  <settings pass="oobeSystem">
     <!-- Language, Region and Keyboard -->
     <component name="Microsoft-Windows-International-Core" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
       <InputLocale>041D:0000041D</InputLocale>
@@ -14,7 +14,10 @@
         <HideEULAPage>true</HideEULAPage>
       </OOBE>
       <UserAccounts>
-        <AdministratorPassword>*SENSITIVE*DATA*DELETED*</AdministratorPassword>
+        <AdministratorPassword>
+          <Value>Linux4Ever</Value>
+          <PlainText>true</PlainText>
+        </AdministratorPassword>
       </UserAccounts>
     </component>
   </settings>

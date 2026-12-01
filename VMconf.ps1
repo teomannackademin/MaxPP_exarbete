@@ -1,9 +1,18 @@
-$ServerDisk = Join-Path $PSScriptRoot "Diskar\ModerdiskW2022.vhd"
 $KlientDisk = Join-Path $PSScriptRoot "Windows10.iso"
 $ServerVHD = Join-Path $PSScriptRoot "VMData"
-$VMNR = 1
+$ServerDisk = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
+$CreateVHDScript = Join-Path $PSScriptRoot 'CreateVHD.ps1'
 
-$VMCount = Read-Host "Hur många VM ska skapas?"
+& $CreateVHDScript
+
+if (-not (Test-Path -LiteralPath $ServerDisk)) {
+    throw "Parent VHD was not created: $ServerDisk"
+}
+
+$VMCount = 1
+
+
+# $VMCount = Read-Host "Hur många VM ska skapas?"
 
 
 
@@ -29,9 +38,9 @@ for ($VMNR = 1; $VMNR -le $VMCount; $VMNR++) {
         -Name $VMName `
         -MemoryStartupBytes 4GB `
         -VHDPath $ChildVHD `
-        -Path $VMPath `
+        -Path $ServerVHD `
         -Generation 1 `
-        -SwitchName 'Private Network'
+        -SwitchName 'Default Switch'
     Set-VMProcessor -VMName $VMName -Count 2
 
     # Add-VMdvdDrive -VMName $VMName -Path $ServerDisk
