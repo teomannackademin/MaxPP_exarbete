@@ -4,7 +4,7 @@ param()
 #Requires -RunAsAdministrator
 
 $ErrorActionPreference = 'Stop'
-$ServerVHD = 'C:\VM\VMData'
+$ServerVHD = Join-Path $PSScriptRoot 'VMData'
 
 if (-not (Get-Command Get-VM -ErrorAction SilentlyContinue)) {
     throw 'Hyper-V PowerShell commands are unavailable. Run this on the Hyper-V host.'
@@ -13,11 +13,11 @@ if (-not (Get-Command Get-VM -ErrorAction SilentlyContinue)) {
 $RootPath = [System.IO.Path]::GetFullPath($ServerVHD).TrimEnd('\')
 $VMNames = @(
     Get-VM |
-        Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
-        Select-Object -ExpandProperty Name
+    Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
+    Select-Object -ExpandProperty Name
     Get-ChildItem -LiteralPath $RootPath -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
-        Select-Object -ExpandProperty Name
+    Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
+    Select-Object -ExpandProperty Name
 ) | Sort-Object -Unique
 
 if (-not $VMNames) {
@@ -31,8 +31,8 @@ foreach ($VMName in $VMNames) {
 
     if ($VM) {
         $DiskPaths = Get-VMHardDiskDrive -VM $VM |
-            Where-Object { $_.Path } |
-            Select-Object -ExpandProperty Path
+        Where-Object { $_.Path } |
+        Select-Object -ExpandProperty Path
         foreach ($DiskPath in $DiskPaths) {
             $FullDiskPath = [System.IO.Path]::GetFullPath($DiskPath)
             if (-not $FullDiskPath.StartsWith(
