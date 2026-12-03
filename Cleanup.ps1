@@ -13,15 +13,15 @@ if (-not (Get-Command Get-VM -ErrorAction SilentlyContinue)) {
 $RootPath = [System.IO.Path]::GetFullPath($ServerVHD).TrimEnd('\')
 $VMNames = @(
     Get-VM |
-    Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
+    Where-Object { $_.Name -like '*MaxPP*' } |
     Select-Object -ExpandProperty Name
     Get-ChildItem -LiteralPath $RootPath -Directory -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^MaxPPVM\d+$' } |
+    Where-Object { $_.Name -like '*MaxPP*' } |
     Select-Object -ExpandProperty Name
 ) | Sort-Object -Unique
 
 if (-not $VMNames) {
-    Write-Host "No MaxPPVM<number> VMs or folders found under '$RootPath'."
+    Write-Host "No VMs or folders containing 'MaxPP' found under '$RootPath'."
     return
 }
 
