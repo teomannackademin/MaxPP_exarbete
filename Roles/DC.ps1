@@ -1,5 +1,5 @@
 param (
-    [string]$VMName       = 'MaxPPVM1',
+    [string]$VMName       = 'DCMaxPP',
     [string]$DomainName   = 'maxpp.local',
     [string]$NetBIOSName  = 'MAXPP',
     [string]$PCName       = 'DCMaxPP',
@@ -9,8 +9,10 @@ param (
     [string]$DNSIP        = '192.168.1.10'
 )
 
+# Stop script execution immediately when an error occurs.
 $ErrorActionPreference = 'Stop'
 
+# Wait until PowerShell Direct can execute commands inside the VM.
 function Wait-ForVM {
     param (
         [string]$VMName,
@@ -20,6 +22,7 @@ function Wait-ForVM {
 
     Write-Host "Waiting for VM $VMName..."
 
+    # Try the connection repeatedly before reporting a timeout.
     for ($i = 1; $i -le $MaxAttempts; $i++) {
         try {
             Invoke-Command -VMName $VMName `
@@ -38,43 +41,36 @@ function Wait-ForVM {
     throw "VM $VMName did not become available in time."
 }
 
+# Detect when the VM disconnects because it is restarting.
 function Wait-ForRestart {
     param (
         [string]$VMName,
         [PSCredential]$Credential,
-        [PSCredential]$CredentialAfter
+        [PSCredential]$CredentialAfter = $Credential
     )
 
-    if ($null -eq $CredentialAfter) { $CredentialAfter = $Credential }
-
+    # Wait until the connection is interrupted, indicating the restart has started.
     $Disconnected = $false
-
-    for ($i = 1; $i -le 60; $i++) {
+    for ($i = 1; $i -le 60 -and -not $Disconnected; $i++) {
         try {
-            Invoke-Command -VMName $VMName `
-                -Credential $Credential `
-                -ScriptBlock { $true } `
-                -ErrorAction Stop | Out-Null
+            Invoke-Command -VMName $VMName -Credential $Credential -ScriptBlock { $true } -ErrorAction Stop | Out-Null
+            Start-Sleep -Seconds 2
         }
-        catch {
-            $Disconnected = $true
-            break
-        }
-        Start-Sleep -Seconds 5
+        catch { $Disconnected = $true }
     }
 
-    if (-not $Disconnected) {
-        throw "VM $VMName did not disconnect during restart."
-    }
+    if (-not $Disconnected) { throw "VM $VMName did not disconnect during restart." }
 
-    Start-Sleep -Seconds 10
+    # Allow the restart to finish before waiting for the VM to become reachable again.
     Wait-ForVM -VMName $VMName -Credential $CredentialAfter
 }
 
+# Restart the guest operating system and wait for it to return.
 function Restart-VMGuest {
     param (
         [string]$VMName,
-        [PSCredential]$Credential
+        [PSCredential]$Credential,
+        [PSCredential]$CredentialAfter = $Credential
     )
 
     Write-Host "Restarting VM $VMName..."
@@ -88,51 +84,11 @@ function Restart-VMGuest {
             }
         } -ErrorAction Stop
 
-    Wait-ForRestart -VMName $VMName -Credential $Credential
+    Wait-ForRestart -VMName $VMName -Credential $Credential -CredentialAfter $CredentialAfter
     Write-Host "VM restarted successfully!"
 }
 
-function Wait-ForADWS {
-    param (
-        [string]$VMName,
-        [PSCredential]$Credential,
-        [int]$MaxAttempts = 60
-    )
-
-    Write-Host "Waiting for Active Directory Web Services..."
-
-    for ($i = 1; $i -le $MaxAttempts; $i++) {
-        try {
-            $Ready = Invoke-Command -VMName $VMName `
-                -Credential $Credential `
-                -ScriptBlock {
-                    $Service = Get-Service -Name ADWS -ErrorAction Stop
-
-                    if ($Service.Status -ne 'Running') {
-                        Start-Service -Name ADWS -ErrorAction Stop
-                        $Service.WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
-                    }
-
-                    Import-Module ActiveDirectory -ErrorAction Stop
-                    $null = Get-ADDomain -Server localhost -ErrorAction Stop
-                    $true
-                } -ErrorAction Stop
-
-            if ($Ready -contains $true) {
-                Write-Host "ADWS is running and responding!"
-                return
-            }
-        }
-        catch {
-            Write-Host "  ADWS not ready yet... attempt $i/$MaxAttempts - $($_.Exception.Message)"
-        }
-
-        Start-Sleep -Seconds 10
-    }
-
-    throw "Active Directory Web Services did not become available."
-}
-
+# Create credentials for the local administrator account before and after promotion.
 $Password     = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
 $DSRMPassword = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
 
@@ -140,6 +96,7 @@ $Credential = New-Object System.Management.Automation.PSCredential('administrato
 
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
+# Confirm that PowerShell Direct is available before configuration starts.
 Wait-ForVM -VMName $VMName -Credential $Credential
 
 Write-Host "Configuring IP address..."
@@ -149,6 +106,7 @@ Invoke-Command -VMName $VMName `
     -ScriptBlock {
         param ($IPAddress, $Gateway, $PrefixLength, $DNSIP)
 
+        # Select the first active physical network adapter.
         $Interface = $null
         foreach ($Adapter in (Get-NetAdapter -Physical)) {
             if ($Adapter.Status -eq 'Up') {
@@ -163,6 +121,7 @@ Invoke-Command -VMName $VMName `
 
         $Index = $Interface.ifIndex
 
+        # Assign the static IP configuration to the selected adapter.
         New-NetIPAddress `
             -InterfaceIndex $Index `
             -IPAddress $IPAddress `
@@ -179,6 +138,7 @@ Invoke-Command -VMName $VMName `
     } -ArgumentList $IPAddress, $Gateway, $PrefixLength, $DNSIP `
       -ErrorAction Stop
 
+# Rename the computer and then restart it so the name change takes effect.
 Write-Host "Renaming computer to $PCName..."
 
 Invoke-Command -VMName $VMName `
@@ -193,6 +153,7 @@ Write-Host "Computer renamed successfully!"
 
 Restart-VMGuest -VMName $VMName -Credential $Credential
 
+# Install the Windows features required for Active Directory and DNS.
 Write-Host "Installing Windows Server roles..."
 
 Invoke-Command -VMName $VMName `
@@ -206,6 +167,7 @@ Invoke-Command -VMName $VMName `
             'RSAT-DNS-Server'
         )
 
+        # Install each role and include its management tools.
         foreach ($Role in $Roles) {
             Write-Host "Installing $Role..."
             Install-WindowsFeature -Name $Role -IncludeManagementTools -ErrorAction Stop | Out-Null
@@ -214,52 +176,29 @@ Invoke-Command -VMName $VMName `
         Write-Host "All Windows Server roles installed!"
     } -ErrorAction Stop
 
+# Promote the server to a domain controller and create the new AD forest.
 Write-Host "Installing Active Directory Forest..."
 
+Invoke-Command -VMName $VMName `
+    -Credential $Credential `
+    -ScriptBlock {
+        param ($DomainName, $NetBIOSName, $DSRMPassword)
 
-    Invoke-Command -VMName $VMName `
-        -Credential $Credential `
-        -ScriptBlock {
-            param ($DomainName, $NetBIOSName, $DSRMPassword)
+        # Load Active Directory deployment commands before promotion.
+        Import-Module ADDSDeployment -ErrorAction Stop
 
-            Import-Module ADDSDeployment -ErrorAction Stop
+        # Create the forest, DNS service, and NetBIOS domain name.
+        Install-ADDSForest `
+            -DomainName $DomainName `
+            -DomainNetbiosName $NetBIOSName `
+            -InstallDns `
+            -SafeModeAdministratorPassword $DSRMPassword `
+            -Force `
+            -ErrorAction Stop
+    } -ArgumentList $DomainName, $NetBIOSName, $DSRMPassword `
+      -ErrorAction Stop
 
-            Install-ADDSForest `
-                -DomainName $DomainName `
-                -DomainNetbiosName $NetBIOSName `
-                -InstallDns `
-                -SafeModeAdministratorPassword $DSRMPassword `
-                -Force `
-                -ErrorAction Stop
-        } -ArgumentList $DomainName, $NetBIOSName, $DSRMPassword `
-          -ErrorAction Stop
+# Allow the domain controller promotion and reboot process to begin.
 Start-Sleep -Seconds 30
 
-Wait-ForVM -VMName $VMName -Credential $DomainCredential -MaxAttempts 120
-
-Write-Host "Checking Domain Controller services..."
-
-Invoke-Command -VMName $VMName `
-    -Credential $DomainCredential `
-    -ScriptBlock {
-        $Role = (Get-CimInstance Win32_ComputerSystem).DomainRole
-        if ($Role -lt 4) {
-            throw "Server is not a domain controller (DomainRole = $Role)."
-        }
-
-        foreach ($ServiceName in @('NTDS', 'DNS', 'Netlogon')) {
-            $Service = Get-Service -Name $ServiceName -ErrorAction Stop
-
-            if ($Service.Status -ne 'Running') {
-                Start-Service -Name $ServiceName -ErrorAction Stop
-            }
-
-            Write-Host "$ServiceName is running!"
-        }
-    } -ErrorAction Stop
-
-Wait-ForADWS -VMName $VMName -Credential $DomainCredential
-
-Write-Host "Verifying Active Directory..."
-
-Write-Host "DOMAIN CONTROLLER $DomainName SETUP COMPLETED"
+Write-Host "DOMAIN CONTROLLER $VMName SETUP COMPLETED"

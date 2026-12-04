@@ -1,77 +1,126 @@
-$KlientDisk = Join-Path $PSScriptRoot "Windows10.iso"
-$ServerVHD = Join-Path $PSScriptRoot "VMData"
-$ServerDisk = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
-$CreateVHDScript = Join-Path $PSScriptRoot 'CreateVHD.ps1'
+$ErrorActionPreference = 'Stop'
+Import-Module Hyper-V -ErrorAction Stop
 
-& $CreateVHDScript
+$SwitchName = 'MaxPP-Switch'
+$VMRoot = Join-Path $PSScriptRoot 'VMData'
 
-if (-not (Test-Path -LiteralPath $ServerDisk)) {
-    throw "Parent VHD was not created: $ServerDisk"
+$ServerParentVHD = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
+
+# !!!!CHANGE THIS TO CLIENT VHD LATER!!!
+# Using the server base VHD here means these guests will run Server 2022.
+$ClientParentVHD = $ServerParentVHD
+# !!!!CHANGE THIS TO CLIENT VHD LATER!!!
+
+$CreateVMScript = Join-Path $PSScriptRoot 'CreateVM.ps1'
+
+# Keep the internal switch setup from your current script.
+if (-not (Get-VMSwitch -Name $SwitchName -ErrorAction SilentlyContinue)) {
+    New-VMSwitch `
+        -Name $SwitchName `
+        -SwitchType Internal | Out-Null
 }
 
-$VMCount = 1
+# Values for virtual hardware
+$RoleProfiles = @{
+    DC         = @{
+        MemoryGB       = 4
+        ProcessorCount = 2
+        Generation     = 1
+        ParentVHD      = $ServerParentVHD
+    }
 
+    FS = @{
+        MemoryGB       = 4
+        ProcessorCount = 2
+        Generation     = 1
+        ParentVHD      = $ServerParentVHD
+    }
 
-# $VMCount = Read-Host "Hur många VM ska skapas?"
-
-
-
-for ($VMNR = 1; $VMNR -le $VMCount; $VMNR++) {
-    $VMName = [string]"MaxPPVM$VMNR"
-
-    Write-Host "Creating VM: $VMName"
-
-    $VMPath = Join-Path -Path $ServerVHD -ChildPath $VMName
-    $ChildVHD = Join-Path $VMPath 'OSDisk.vhd'
-
-    #Creates VM folder
-    New-Item -ItemType Directory -Path $VMPath -Force | Out-Null
-
-    #Create new VHD
-    New-VHD `
-        -Path $ChildVHD `
-        -ParentPath $ServerDisk `
-        -Differencing | Out-Null
-
-    #Create new ServerVM
-    New-VM `
-        -Name $VMName `
-        -MemoryStartupBytes 4GB `
-        -VHDPath $ChildVHD `
-        -Path $ServerVHD `
-        -Generation 1 `
-        -SwitchName 'Default Switch'
-    Set-VMProcessor -VMName $VMName -Count 2
-
-    # Add-VMdvdDrive -VMName $VMName -Path $ServerDisk
-    # $DVD = Get-VMDvdDrive -VMName $VMName
-    # Set-VMFirmware -VMName $VMName -EnableSecureBoot Off -FirstBootDevice $DVD
-
-    Write-Host "$VMName created successfully."
+    Client     = @{
+        MemoryGB       = 2
+        ProcessorCount = 2
+        Generation     = 1
+        ParentVHD      = $ClientParentVHD
+    }
 }
-Start-VM -Name 'MaxPPVM1'
+
+# VMName is the Hyper-V name. GuestName is the computer name
+# passed to the existing DC setup script.
+$ClientCount = [int](Read-Host 'How many clients do you wish to setup? Choose between 1-6 (Default is 2)')
+if (!$ClientCount) { $ClientCount = 2 }
+if ($ClientCount -lt 1 -or $ClientCount -gt 6) { throw 'Choose between 1 and 6 clients.' }
+
+# Read-Host for user input on amount of clients to be created
+$ClientPrefix = 'ClientMaxPP'
 
 
-# Get-Command -Module hyper-v | Out-GridView
 
-$DCVM = "MaxPPVM1"
+$MaxPPMachines = @(
+    @{
+        VMName    = 'DCMaxPP'
+        Role      = 'DC'
+        GuestName = 'DCMaxPP'
+    }
+    @{
+        VMName    = 'FSMaxPPFS'
+        Role      = 'FS'
+        GuestName = 'FSMaxPPFS'
+    }
+)
 
-# Start the Domain Controller VM
-Start-VM -Name $DCVM
+for ($i = 1; $i -le $ClientCount; $i++) {
+    $clientName = $ClientPrefix + $i
+    $MaxPPMachines += @{
+        VMName    = $clientName
+        Role      = 'Client'
+        GuestName = $clientName
+    }
+ }
 
-# Wait until VM is running
-do {
-    Start-Sleep -Seconds 2
-    $VMState = (Get-VM -Name $DCVM).State
-} until ($VMState -eq "Running")
+# Create every VM using the profile for its role.
+foreach ($machine in $MaxPPMachines) {
+    $profile = $RoleProfiles[$machine.Role]
 
-Write-Host "Domain Controller VM is running!"
+    & $CreateVMScript `
+        -VMName $machine.VMName `
+        -Role $machine.Role `
+        -MemoryGB $profile.MemoryGB `
+        -ProcessorCount $profile.ProcessorCount `
+        -Generation $profile.Generation `
+        -ParentVHD $profile.ParentVHD `
+        -SwitchName $SwitchName `
+        -VMRoot $VMRoot
+}
 
-# Run DC installation script
-$DCScript = Join-Path $PSScriptRoot "Roles\DC.ps1"
+$dc = $MaxPPMachines | Where-Object Role -eq 'DC'
+$fs = $MaxPPMachines | Where-Object Role -eq 'FS'
+
+# Start all the VMs (sysprep/OOBE take time)
+foreach ($machine in $MaxPPMachines) {
+    Start-VM -Name $machine.VMName
+}
+
+# wait for the DC and FS to be running before configuring them
+foreach ($vm in @($dc, $fs)) {
+    do {
+        Start-Sleep -Seconds 2
+        $vmState = (Get-VM -Name $vm.VMName).State
+    } until ($vmState -eq 'Running')
+}
+
+# Configure the domain controller first, then the file server.
+$DCScript = Join-Path $PSScriptRoot 'Roles\DC.ps1'
 
 & $DCScript `
-    -VMName $DCVM `
-    -DomainName "maxpp.local" `
-    -NetBIOSName "MAXPP" `
-    -PCName "DCMaxPP"
+    -VMName $dc.VMName `
+    -DomainName 'maxpp.local' `
+    -NetBIOSName 'MAXPP' `
+    -PCName $dc.GuestName
+
+$FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
+
+& $FSScript `
+    -VMName $fs.VMName `
+    -DomainName 'maxpp.local' `
+    -NetBIOSName 'MAXPP' `
+    -PCName $fs.GuestName
