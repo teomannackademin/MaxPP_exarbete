@@ -4,12 +4,13 @@ Import-Module Hyper-V -ErrorAction Stop
 $SwitchName = 'MaxPP-Switch'
 $VMRoot = Join-Path $PSScriptRoot 'VMData'
 
+$CreateServerParentVHD = Join-Path $PSScriptRoot 'CreateVHD.ps1'
 $ServerParentVHD = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
+& $CreateServerParentVHD
 
-# !!!!CHANGE THIS TO CLIENT VHD LATER!!!
-# Using the server base VHD here means these guests will run Server 2022.
-$ClientParentVHD = $ServerParentVHD
-# !!!!CHANGE THIS TO CLIENT VHD LATER!!!
+$ClientParentVHD = Join-Path $PSScriptRoot 'Diskar\Win10-Client-Base.vhd'
+$CreateWin10VHD = Join-Path $PSScriptRoot 'CreateWin10VHD.ps1'
+& $CreateWin10VHD
 
 $CreateVMScript = Join-Path $PSScriptRoot 'CreateVM.ps1'
 
@@ -22,21 +23,21 @@ if (-not (Get-VMSwitch -Name $SwitchName -ErrorAction SilentlyContinue)) {
 
 # Values for virtual hardware
 $RoleProfiles = @{
-    DC         = @{
+    DC     = @{
         MemoryGB       = 4
         ProcessorCount = 2
         Generation     = 1
         ParentVHD      = $ServerParentVHD
     }
 
-    FS = @{
+    FS     = @{
         MemoryGB       = 4
         ProcessorCount = 2
         Generation     = 1
         ParentVHD      = $ServerParentVHD
     }
 
-    Client     = @{
+    Client = @{
         MemoryGB       = 2
         ProcessorCount = 2
         Generation     = 1
@@ -75,7 +76,7 @@ for ($i = 1; $i -le $ClientCount; $i++) {
         Role      = 'Client'
         GuestName = $clientName
     }
- }
+}
 
 # Create every VM using the profile for its role.
 foreach ($machine in $MaxPPMachines) {
@@ -94,6 +95,7 @@ foreach ($machine in $MaxPPMachines) {
 
 $dc = $MaxPPMachines | Where-Object Role -eq 'DC'
 $fs = $MaxPPMachines | Where-Object Role -eq 'FS'
+$cl = $MaxPPMachines | Where-Object Role -eq 'Client'
 
 # Start all the VMs (sysprep/OOBE take time)
 foreach ($machine in $MaxPPMachines) {
