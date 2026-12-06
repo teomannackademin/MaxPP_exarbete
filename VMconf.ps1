@@ -126,3 +126,11 @@ $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
     -PCName $fs.GuestName
+
+$ClientScript = Join-Path $PSScriptRoot 'Roles\Klient.ps1'
+
+& $ClientScript `
+    -VMName $cl.VMName `
+    -DomainName 'maxpp.local' `
+    -NetBIOSName 'MAXPP' `
+    -PCName $cl.GuestName
