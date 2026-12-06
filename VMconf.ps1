@@ -75,16 +75,6 @@ for ($i = 1; $i -le $ClientCount; $i++) {
         VMName    = $clientName
         Role      = 'Client'
         GuestName = $clientName
-    }
-}
-<<<<<<< HEAD
-
-for ($i = 1; $i -le $ClientCount; $i++) {
-    $clientName = $ClientPrefix + $i
-    $MaxPPMachines += @{
-        VMName    = $clientName
-        Role      = 'Client'
-        GuestName = $clientName
         IPAddress = "192.168.1.$($i + 2)" 
 
     }
