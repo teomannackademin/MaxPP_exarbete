@@ -91,9 +91,7 @@ function Restart-VMGuest {
 # Create credentials for the local administrator account before and after promotion.
 $Password     = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
 $DSRMPassword = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
-
 $Credential = New-Object System.Management.Automation.PSCredential('administrator', $Password)
-
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
 # Confirm that PowerShell Direct is available before configuration starts.
@@ -159,19 +157,9 @@ Write-Host "Installing Windows Server roles..."
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-        $Roles = @(
-            'AD-Domain-Services',
-            'DNS',
-            'GPMC',
-            'RSAT-AD-Tools',
-            'RSAT-DNS-Server'
-        )
-
-        # Install each role and include its management tools.
-        foreach ($Role in $Roles) {
-            Write-Host "Installing $Role..."
-            Install-WindowsFeature -Name $Role -IncludeManagementTools -ErrorAction Stop | Out-Null
-        }
+        $Roles = @('AD-Domain-Services', 'DNS', 'GPMC', 'RSAT-AD-Tools', 'RSAT-DNS-Server')
+        
+        Install-WindowsFeature -Name $Roles -IncludeManagementTools -ErrorAction Stop | Out-Null
 
         Write-Host "All Windows Server roles installed!"
     } -ErrorAction Stop
