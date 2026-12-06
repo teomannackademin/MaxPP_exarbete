@@ -8,8 +8,8 @@ $CreateServerParentVHD = Join-Path $PSScriptRoot 'CreateVHD.ps1'
 $ServerParentVHD = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
 & $CreateServerParentVHD
 
-$ClientParentVHD = Join-Path $PSScriptRoot 'Diskar\Win10-Client-Base.vhd'
-$CreateWin10VHD = Join-Path $PSScriptRoot 'CreateWin10VHD.ps1'
+$ClientParentVHD = Join-Path $PSScriptRoot 'Diskar\Win10-Client-Base-ProN.vhd'
+$CreateWin10VHD = Join-Path $PSScriptRoot 'CreateClientVHD.ps1'
 & $CreateWin10VHD
 
 $CreateVMScript = Join-Path $PSScriptRoot 'CreateVM.ps1'
@@ -75,12 +75,10 @@ for ($i = 1; $i -le $ClientCount; $i++) {
         VMName    = $clientName
         Role      = 'Client'
         GuestName = $clientName
-        IPAddress = "192.168.1.$($i + 2)" 
+        IPAddress = "192.168.1.$($i + 2)"
 
     }
- }
-=======
->>>>>>> 5b360fbc9c0aca944ea9ba2d00edc4592e73126b
+}
 
 # Create every VM using the profile for its role.
 foreach ($machine in $MaxPPMachines) {
@@ -130,17 +128,6 @@ $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
     -PCName $fs.GuestName
-<<<<<<< HEAD
-
-$ClientScript = Join-Path $PSScriptRoot 'Roles\Klient.ps1'
-
-& $ClientScript `
-    -VMName $cl.VMName `
-    -DomainName 'maxpp.local' `
-    -NetBIOSName 'MAXPP' `
-    -PCName $cl.GuestName
-=======
-<<<<<<< HEAD
 
 $ClientScript = Join-Path $PSScriptRoot 'Roles\Client.ps1'
 
@@ -152,6 +139,3 @@ foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
         -PCName $client.GuestName `
         -IPAddress $client.IPAddress
 }
-=======
->>>>>>> 5b360fbc9c0aca944ea9ba2d00edc4592e73126b
->>>>>>> 2e440061b60cea2083fc0d22a9261328f8c78b40

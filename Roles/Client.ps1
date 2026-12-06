@@ -1,12 +1,12 @@
 param (
-    [string]$VMName       = 'ClientMaxPP1',
-    [string]$DomainName   = 'maxpp.local',
-    [string]$NetBIOSName  = 'MAXPP',
-    [string]$PCName       = 'ClientMaxPP1',
-    [string]$IPAddress    = '192.168.1.3',
-    [string]$Gateway      = '192.168.1.1',
-    [int]$PrefixLength    = 24,
-    [string]$DNSIP        = '192.168.1.10'
+    [string]$VMName = 'ClientMaxPP1',
+    [string]$DomainName = 'maxpp.local',
+    [string]$NetBIOSName = 'MAXPP',
+    [string]$PCName = 'ClientMaxPP1',
+    [string]$IPAddress = '192.168.1.3',
+    [string]$Gateway = '192.168.1.1',
+    [int]$PrefixLength = 24,
+    [string]$DNSIP = '192.168.1.10'
 )
 
 # Stop script execution immediately when an error occurs.
@@ -16,7 +16,7 @@ function Wait-ForVM {
     param (
         [string]$VMName,
         [PSCredential]$Credential,
-        [int]$MaxAttempts = 20
+        [int]$MaxAttempts = 60
     )
 
     Write-Host "Waiting for VM $VMName..."
@@ -33,7 +33,7 @@ function Wait-ForVM {
             return
         }
         catch {
-            Start-Sleep -Seconds 10
+            Start-Sleep -Seconds 60
         }
     }
 
@@ -90,20 +90,20 @@ function Restart-VMGuest {
     Invoke-Command -VMName $VMName `
         -Credential $Credential `
         -ScriptBlock {
-            & "$env:SystemRoot\System32\shutdown.exe" /r /t 5 /f
-            if ($LASTEXITCODE -ne 0) {
-                throw "shutdown.exe failed with exit code $LASTEXITCODE."
-            }
-        } -ErrorAction Stop
+        & "$env:SystemRoot\System32\shutdown.exe" /r /t 5 /f
+        if ($LASTEXITCODE -ne 0) {
+            throw "shutdown.exe failed with exit code $LASTEXITCODE."
+        }
+    } -ErrorAction Stop
 
     Wait-ForRestart -VMName $VMName -Credential $Credential -CredentialAfter $CredentialAfter
     Write-Host "VM restarted successfully!"
 }
 
 # Create separate credentials for the local administrator and the domain administrator.
-$Password     = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
+$Password = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
 
-$Credential = New-Object System.Management.Automation.PSCredential('.\administrator', $Password)
+$Credential = New-Object System.Management.Automation.PSCredential('.\LabAdmin', $Password)
 
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
@@ -115,39 +115,39 @@ Write-Host "Configuring IP address..."
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-        param ($IPAddress, $Gateway, $PrefixLength, $DNSIP)
+    param ($IPAddress, $Gateway, $PrefixLength, $DNSIP)
 
-        # Select the first active physical network adapter.
-        $Interface = $null
-        foreach ($Adapter in (Get-NetAdapter -Physical)) {
-            if ($Adapter.Status -eq 'Up') {
-                $Interface = $Adapter
-                break
-            }
+    # Select the first active physical network adapter.
+    $Interface = $null
+    foreach ($Adapter in (Get-NetAdapter -Physical)) {
+        if ($Adapter.Status -eq 'Up') {
+            $Interface = $Adapter
+            break
         }
+    }
 
-        if ($null -eq $Interface) {
-            throw "No active network adapter found!"
-        }
+    if ($null -eq $Interface) {
+        throw "No active network adapter found!"
+    }
 
-        $Index = $Interface.ifIndex
+    $Index = $Interface.ifIndex
 
-        # Assign the static IP configuration to the selected adapter.
-        New-NetIPAddress `
-            -InterfaceIndex $Index `
-            -IPAddress $IPAddress `
-            -PrefixLength $PrefixLength `
-            -DefaultGateway $Gateway `
-            -ErrorAction Stop | Out-Null
+    # Assign the static IP configuration to the selected adapter.
+    New-NetIPAddress `
+        -InterfaceIndex $Index `
+        -IPAddress $IPAddress `
+        -PrefixLength $PrefixLength `
+        -DefaultGateway $Gateway `
+        -ErrorAction Stop | Out-Null
 
-        Set-DnsClientServerAddress `
-            -InterfaceIndex $Index `
-            -ServerAddresses $DNSIP `
-            -ErrorAction Stop
+    Set-DnsClientServerAddress `
+        -InterfaceIndex $Index `
+        -ServerAddresses $DNSIP `
+        -ErrorAction Stop
 
-        Write-Host "IP configured successfully!"
-    } -ArgumentList $IPAddress, $Gateway, $PrefixLength, $DNSIP `
-      -ErrorAction Stop
+    Write-Host "IP configured successfully!"
+} -ArgumentList $IPAddress, $Gateway, $PrefixLength, $DNSIP `
+    -ErrorAction Stop
 
 # Rename the computer and then restart it so the name change takes effect.
 Write-Host "Renaming computer to $PCName..."
@@ -155,10 +155,10 @@ Write-Host "Renaming computer to $PCName..."
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-        param ($PCName)
-        Rename-Computer -NewName $PCName -Force -ErrorAction Stop
-    } -ArgumentList $PCName `
-      -ErrorAction Stop
+    param ($PCName)
+    Rename-Computer -NewName $PCName -Force -ErrorAction Stop
+} -ArgumentList $PCName `
+    -ErrorAction Stop
 
 Write-Host "Computer renamed successfully!"
 
@@ -170,17 +170,15 @@ Write-Host "Joining domain $DomainName..."
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-        param ($DomainName, $DomainCredential)
-        Add-Computer `
-            -DomainName $DomainName `
-            -Credential $DomainCredential `
-            -Force `
-            -ErrorAction Stop
-    } -ArgumentList $DomainName, $DomainCredential `
-      -ErrorAction Stop
+    param ([string]$DomainName, [System.Management.Automation.PSCredential]$DomainCredential)
+    Add-Computer `
+        -DomainName $DomainName `
+        -Credential $DomainCredential `
+        -Force `
+        -ErrorAction Stop
+} -ArgumentList $DomainName, $DomainCredential `
+    -ErrorAction Stop
 
 Restart-VMGuest -VMName $VMName -Credential $Credential -CredentialAfter $DomainCredential
 
 Write-Host "CLIENT $VMName SETUP COMPLETED"
-
-asdasdad sdasd 

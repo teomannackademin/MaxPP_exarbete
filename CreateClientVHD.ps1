@@ -1,5 +1,5 @@
 # Define the paths for the Windows 10 client VHD, ISO, and answer file.
-$Win10Disk = Join-Path $PSScriptRoot 'Diskar\Win10-Client-Base.vhd'
+$Win10Disk = Join-Path $PSScriptRoot 'Diskar\Win10-Client-Base-ProN.vhd'
 $Win10Iso = Join-Path $PSScriptRoot 'Diskar\Windows10.iso'
 $Win10Unattend = Join-Path $PSScriptRoot 'Unattend-Win10.xml'
 
@@ -28,29 +28,20 @@ if (-not (Test-Path -LiteralPath $Win10Disk)) {
         throw 'Could not find install.wim or install.esd in the Windows 10 ISO.'
     }
 
-    $Win10ImageIndex = 6
-    # # Read the available Windows editions from the installation image.
-    # $Win10Images = Get-WindowsImage -ImagePath $Win10ImageFile
-    # $Win10Image = $Win10Images |
-    # Where-Object { $_.EditionId -eq 'Professional' } |
-    # Select-Object -First 1
+    $Win10Images = Get-WindowsImage -ImagePath $Win10ImageFile
+    $Win10Image = $Win10Images |
+    Where-Object { $_.ImageName -eq 'Windows 10 Pro N' } |
+    Select-Object -First 1
 
-    # if (-not $Win10Image) {
-    #     $Win10Image = $Win10Images |
-    #     Where-Object { $_.EditionId -eq 'Enterprise' } |
-    #     Select-Object -First 1
-    # }
+    if (-not $Win10Image) {
+        $Win10Images |
+        Select-Object ImageIndex, ImageName |
+        Format-Table -AutoSize
+        throw 'This ISO does not contain the Windows 10 Pro N edition.'
+    }
 
-    # if (-not $Win10Image) {
-    #     $Win10Images |
-    #     Select-Object ImageIndex, ImageName, EditionId |
-    #     Format-Table -AutoSize
-    #     throw 'This ISO does not contain Windows 10 Pro or Enterprise.'
-    # }
-
-    # Select the installation image index and report which edition is used.
-    # $Win10ImageIndex = $Win10Image.ImageIndex
-    # Write-Host "Using $($Win10Image.ImageName), image index $Win10ImageIndex."
+    $Win10ImageIndex = $Win10Image.ImageIndex
+    Write-Host "Using $($Win10Image.ImageName), image index $Win10ImageIndex."
 
     # Create and initialize a 40 GB dynamically sized MBR virtual disk.
     New-VHD -Path $Win10Disk -SizeBytes 40GB -Dynamic | Out-Null
