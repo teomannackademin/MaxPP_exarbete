@@ -77,7 +77,6 @@ for ($i = 1; $i -le $ClientCount; $i++) {
         GuestName = $clientName
     }
 }
-<<<<<<< HEAD
 
 for ($i = 1; $i -le $ClientCount; $i++) {
     $clientName = $ClientPrefix + $i
@@ -89,8 +88,6 @@ for ($i = 1; $i -le $ClientCount; $i++) {
 
     }
  }
-=======
->>>>>>> 5b360fbc9c0aca944ea9ba2d00edc4592e73126b
 
 # Create every VM using the profile for its role.
 foreach ($machine in $MaxPPMachines) {
@@ -140,7 +137,6 @@ $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
     -PCName $fs.GuestName
-<<<<<<< HEAD
 
 $ClientScript = Join-Path $PSScriptRoot 'Roles\Klient.ps1'
 
@@ -149,8 +145,6 @@ $ClientScript = Join-Path $PSScriptRoot 'Roles\Klient.ps1'
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
     -PCName $cl.GuestName
-=======
-<<<<<<< HEAD
 
 $ClientScript = Join-Path $PSScriptRoot 'Roles\Client.ps1'
 
@@ -162,6 +156,3 @@ foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
         -PCName $client.GuestName `
         -IPAddress $client.IPAddress
 }
-=======
->>>>>>> 5b360fbc9c0aca944ea9ba2d00edc4592e73126b
->>>>>>> 2e440061b60cea2083fc0d22a9261328f8c78b40
