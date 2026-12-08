@@ -3,7 +3,7 @@ param (
     [string]$DomainName = 'maxpp.local',
     [string]$NetBIOSName = 'MAXPP',
     [string]$PCName = 'ClientMaxPP1',
-    [string]$IPAddress = '192.168.1.3',
+    [string]$IPAddress = '192.168.1.20',
     [string]$Gateway = '192.168.1.1',
     [int]$PrefixLength = 24,
     [string]$DNSIP = '192.168.1.10'
