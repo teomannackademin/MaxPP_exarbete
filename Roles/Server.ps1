@@ -6,7 +6,9 @@ param (
     [string]$IPAddress = '192.168.1.9',
     [string]$Gateway = '192.168.1.1',
     [int]$PrefixLength = 24,
-    [string]$DNSIP = '192.168.1.10'
+    [string]$DNSIP = '192.168.1.10',
+    [Parameter(Mandatory)]
+    [System.Security.SecureString]$LabPassword
 )
 
 # Stop script execution immediately when an error occurs.
@@ -89,7 +91,7 @@ function Restart-VMGuest {
 }
 
 # Create separate credentials for the local administrator and the domain administrator.
-$Password = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
+$Password = $LabPassword
 
 $Credential = New-Object System.Management.Automation.PSCredential('.\administrator', $Password)
 
