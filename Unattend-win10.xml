@@ -44,7 +44,7 @@
             </Password>
             <DisplayName>Administrator</DisplayName>
             <Group>Administrators</Group>
-            <Name>LabAdmin</Name>
+            <Name>MaxPPAdmin</Name>
           </LocalAccount>
         </LocalAccounts>
       </UserAccounts>

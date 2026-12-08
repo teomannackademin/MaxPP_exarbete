@@ -75,7 +75,7 @@ for ($i = 1; $i -le $ClientCount; $i++) {
         VMName    = $clientName
         Role      = 'Client'
         GuestName = $clientName
-        IPAddress = "192.168.1.$($i + 2)"
+        IPAddress = "192.168.1.$(20+$i)"
 
     }
 }
@@ -97,6 +97,7 @@ foreach ($machine in $MaxPPMachines) {
 
 $dc = $MaxPPMachines | Where-Object Role -eq 'DC'
 $fs = $MaxPPMachines | Where-Object Role -eq 'FS'
+
 
 # Start all the VMs (sysprep/OOBE take time)
 foreach ($machine in $MaxPPMachines) {
