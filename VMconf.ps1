@@ -4,6 +4,16 @@ Import-Module Hyper-V -ErrorAction Stop
 $SwitchName = 'MaxPP-Switch'
 $VMRoot = Join-Path $PSScriptRoot 'VMData'
 
+$LabPasswordText = Read-Host 'Lab password [Linux4Ever] (press Enter for default)'
+if ([string]::IsNullOrWhiteSpace($LabPasswordText)) {
+    $LabPasswordText = 'Linux4Ever'
+}
+if ($LabPasswordText -cne 'Linux4Ever') {
+    throw 'The unattended answer files use Linux4Ever. Press Enter or type Linux4Ever.'
+}
+$LabPassword = ConvertTo-SecureString $LabPasswordText -AsPlainText -Force
+Remove-Variable LabPasswordText
+
 $CreateServerParentVHD = Join-Path $PSScriptRoot 'CreateVHD.ps1'
 $ServerParentVHD = Join-Path $PSScriptRoot 'Diskar\Server2022-Base.vhd'
 & $CreateServerParentVHD
@@ -119,7 +129,8 @@ $DCScript = Join-Path $PSScriptRoot 'Roles\DC.ps1'
     -VMName $dc.VMName `
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
-    -PCName $dc.GuestName
+    -PCName $dc.GuestName `
+    -LabPassword $LabPassword
 
 $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
 
@@ -127,7 +138,8 @@ $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
     -VMName $fs.VMName `
     -DomainName 'maxpp.local' `
     -NetBIOSName 'MAXPP' `
-    -PCName $fs.GuestName
+    -PCName $fs.GuestName `
+    -LabPassword $LabPassword
 
 $ClientScript = Join-Path $PSScriptRoot 'Roles\Client.ps1'
 
@@ -137,5 +149,6 @@ foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
         -DomainName 'maxpp.local' `
         -NetBIOSName 'MAXPP' `
         -PCName $client.GuestName `
-        -IPAddress $client.IPAddress
+        -IPAddress $client.IPAddress `
+        -LabPassword $LabPassword
 }

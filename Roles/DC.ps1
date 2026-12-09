@@ -6,7 +6,9 @@ param (
     [string]$IPAddress = '192.168.1.10',
     [string]$Gateway = '192.168.1.1',
     [int]$PrefixLength = 24,
-    [string]$DNSIP = '192.168.1.10'
+    [string]$DNSIP = '192.168.1.10',
+    [Parameter(Mandatory)]
+    [System.Security.SecureString]$LabPassword
 )
 
 # Stop script execution immediately when an error occurs.
@@ -89,8 +91,8 @@ function Restart-VMGuest {
 }
 
 # Create credentials for the local administrator account before and after promotion.
-$Password = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
-$DSRMPassword = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
+$Password = $LabPassword
+$DSRMPassword = $LabPassword
 $Credential = New-Object System.Management.Automation.PSCredential('administrator', $Password)
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
@@ -171,6 +173,7 @@ Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
     param ($DomainName, $NetBIOSName, $DSRMPassword)
+    $ProgressPreference = 'SilentlyContinue'
 
     # Load Active Directory deployment commands before promotion.
     Import-Module ADDSDeployment -ErrorAction Stop
@@ -186,11 +189,11 @@ Invoke-Command -VMName $VMName `
 } -ArgumentList $DomainName, $NetBIOSName, $DSRMPassword `
     -ErrorAction Stop
 
-Wait-ForVM -VMName $VMName -Credential $Credential
+Wait-ForVM -VMName $VMName -Credential $DomainCredential -MaxAttempts 60
 $OUScript = Join-Path  $PSScriptRoot 'OU.ps1'
-& $OUScript
+& $OUScript -LabPassword $LabPassword
 
 $UsersScript = Join-Path  $PSScriptRoot 'Users.ps1'
-& $UsersScript
+& $UsersScript -LabPassword $LabPassword
 
 Write-Host "DOMAIN CONTROLLER $VMName SETUP COMPLETED"
