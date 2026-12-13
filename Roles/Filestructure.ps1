@@ -5,12 +5,14 @@ param (
     [string]$ShareName = 'MaxPP',
     [string[]]$Groups = @('Consultant', 'Economist', 'Sales'),
     [string]$ITGroup = 'IT',
-    [string]$SharedFolder = 'Shared'
+    [string]$SharedFolder = 'Shared',
+    [Parameter(Mandatory)]
+    [System.Security.SecureString]$LabPassword
 )
 
 $ErrorActionPreference = 'Stop'
 
-$Password = ConvertTo-SecureString 'Linux4Ever' -AsPlainText -Force
+$Password = $LabPassword
 $DomainCredential = New-Object PSCredential("$NetBIOSName\Administrator", $Password)
 
 Write-Host "Creating file structure on $VMName..."
