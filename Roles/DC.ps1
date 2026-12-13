@@ -189,11 +189,4 @@ Invoke-Command -VMName $VMName `
 } -ArgumentList $DomainName, $NetBIOSName, $DSRMPassword `
     -ErrorAction Stop
 
-Wait-ForVM -VMName $VMName -Credential $DomainCredential -MaxAttempts 60
-$OUScript = Join-Path  $PSScriptRoot 'OU.ps1'
-& $OUScript -LabPassword $LabPassword
-
-$UsersScript = Join-Path  $PSScriptRoot 'Users.ps1'
-& $UsersScript -LabPassword $LabPassword
-
 Write-Host "DOMAIN CONTROLLER $VMName SETUP COMPLETED"

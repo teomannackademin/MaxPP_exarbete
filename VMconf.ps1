@@ -124,7 +124,6 @@ foreach ($vm in @($dc, $fs)) {
 
 # Configure the domain controller first, then the file server.
 $DCScript = Join-Path $PSScriptRoot 'Roles\DC.ps1'
-
 & $DCScript `
     -VMName $dc.VMName `
     -DomainName 'maxpp.local' `
@@ -133,7 +132,6 @@ $DCScript = Join-Path $PSScriptRoot 'Roles\DC.ps1'
     -LabPassword $LabPassword
 
 $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
-
 & $FSScript `
     -VMName $fs.VMName `
     -DomainName 'maxpp.local' `
@@ -159,6 +157,16 @@ foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
         -IPAddress $client.IPAddress `
         -LabPassword $LabPassword
 }
+
+$OUScript = Join-Path $PSScriptRoot 'Roles\OU.ps1'
+& $OUScript -VMName $dc.VMName -NetBIOSName 'MAXPP' -LabPassword $LabPassword
+
+$UsersScript = Join-Path $PSScriptRoot 'Roles\Users.ps1'
+& $UsersScript -VMName $dc.VMName -NetBIOSName 'MAXPP' -LabPassword $LabPassword
+
+$FileScript = Join-Path $PSScriptRoot 'Roles\Filestructure.ps1'
+& $FileScript -VMName $fs.VMName -NetBIOSName 'MAXPP' -LabPassword $LabPassword
+
 
 $GpoScript = Join-Path $PSScriptRoot 'Roles\GPO.ps1'
 

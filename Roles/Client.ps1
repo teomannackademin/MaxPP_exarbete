@@ -35,7 +35,7 @@ function Wait-ForVM {
             return
         }
         catch {
-            Start-Sleep -Seconds 60
+            Start-Sleep -Seconds 10
         }
     }
 
@@ -105,7 +105,7 @@ function Restart-VMGuest {
 # Create separate credentials for the local administrator and the domain administrator.
 $Password = $LabPassword
 
-$Credential = New-Object System.Management.Automation.PSCredential('.\MaxPPAdmin', $Password)
+$Credential = New-Object System.Management.Automation.PSCredential('.\LabAdmin', $Password)
 
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
