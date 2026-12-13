@@ -105,7 +105,7 @@ function Restart-VMGuest {
 # Create separate credentials for the local administrator and the domain administrator.
 $Password = $LabPassword
 
-$Credential = New-Object System.Management.Automation.PSCredential('.\LabAdmin', $Password)
+$Credential = New-Object System.Management.Automation.PSCredential('.\MaxPPAdmin', $Password)
 
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
