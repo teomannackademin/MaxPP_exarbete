@@ -159,3 +159,27 @@ foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
         -IPAddress $client.IPAddress `
         -LabPassword $LabPassword
 }
+
+$GpoScript = Join-Path $PSScriptRoot 'Roles\GPO.ps1'
+
+& $GpoScript `
+    -VMName $dc.VMName `
+    -NetBIOSName 'MAXPP' `
+    -LabPassword $LabPassword
+
+# Refresh computer policy on the file server and clients after the GPO is linked.
+$PolicyVMs = @($fs.VMName) + @(
+    $MaxPPMachines | Where-Object Role -eq 'Client' | ForEach-Object { $_.VMName }
+)
+$DomainCredential = New-Object PSCredential('MAXPP\Administrator', $LabPassword)
+
+foreach ($PolicyVM in $PolicyVMs) {
+    Invoke-Command -VMName $PolicyVM `
+        -Credential $DomainCredential `
+        -ScriptBlock {
+        & "$env:SystemRoot\System32\gpupdate.exe" /target:computer /force /wait:120
+        if ($LASTEXITCODE -ne 0) {
+            throw "Computer policy refresh failed on $env:COMPUTERNAME with exit code $LASTEXITCODE."
+        }
+    } -ErrorAction Stop
+}

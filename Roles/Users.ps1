@@ -47,7 +47,6 @@ Invoke-Command -VMName $VMName `
             -AccountPassword $UserPassword `
             -Enabled $true
         Add-ADGroupMember -Identity $U.description -Members $Sam
-        Add-ADGroupMember -Identity $U.description -Members $Sam
 
     }
 } -ArgumentList $Users, $OUName, $UserOU, $Password `
