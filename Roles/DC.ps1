@@ -19,7 +19,7 @@ function Wait-ForVM {
     param (
         [string]$VMName,
         [PSCredential]$Credential,
-        [int]$MaxAttempts = 20
+        [int]$MaxAttempts = 60
     )
 
     Write-Host "Waiting for VM $VMName..."
