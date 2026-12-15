@@ -139,13 +139,6 @@ $FSScript = Join-Path $PSScriptRoot 'Roles\Server.ps1'
     -PCName $fs.GuestName `
     -LabPassword $LabPassword
 
-$FileStructureScript = Join-Path $PSScriptRoot 'Roles\Filestructure.ps1'
-
-& $FileStructureScript `
-    -VMName $fs.VMName `
-    -NetBIOSName 'MAXPP' `
-    -LabPassword $LabPassword
-
 $ClientScript = Join-Path $PSScriptRoot 'Roles\Client.ps1'
 
 foreach ($client in ($MaxPPMachines | Where-Object Role -eq 'Client')) {
