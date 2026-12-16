@@ -92,12 +92,9 @@ function Restart-VMGuest {
 
 # Create separate credentials for the local administrator and the domain administrator.
 $Password = $LabPassword
-
 $Credential = New-Object System.Management.Automation.PSCredential('.\administrator', $Password)
-
 $DomainCredential = New-Object System.Management.Automation.PSCredential("$NetBIOSName\Administrator", $Password)
 
-# Confirm that PowerShell Direct is available before configuration starts.
 Wait-ForVM -VMName $VMName -Credential $Credential
 
 Write-Host "Configuring IP address..."
@@ -142,6 +139,8 @@ Invoke-Command -VMName $VMName `
 # Rename the computer and then restart it so the name change takes effect.
 Write-Host "Renaming computer to $PCName..."
 
+Start-Sleep -Seconds 30
+
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
@@ -154,45 +153,21 @@ Write-Host "Computer renamed successfully!"
 
 Restart-VMGuest -VMName $VMName -Credential $Credential
 
-# Wait until the file server can reach the DC's LDAP service.
-$DomainControllerReady = Invoke-Command -VMName $VMName `
-    -Credential $Credential `
-    -ScriptBlock {
-    param ($DomainName, $DNSIP)
-
-    # Retry DNS discovery and the LDAP connection
-    for ($Attempt = 1; $Attempt -le 30; $Attempt++) {
-        $LocatorRecord = Resolve-DnsName "_ldap._tcp.dc._msdcs.$DomainName" `
-            -Type SRV -Server $DNSIP -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-        if ($LocatorRecord -and (Test-NetConnection $DNSIP `
-                    -Port $LocatorRecord.Port -InformationLevel Quiet)) { return $true }
-        Start-Sleep -Seconds 10
-    }
-
-    return $false
-} -ArgumentList $DomainName, $DNSIP `
-    -ErrorAction Stop
-
-# Stop before attempting the domain join if the DC did not become reachable.
-if (-not $DomainControllerReady) {
-    throw 'Domain controller unavailable.'
-}
-
-# Joining domain and restarting the VM.
+# Join the file server to the domain.
 Write-Host "Joining domain $DomainName..."
 
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-    param ($DomainName, $DomainCredential)
-    Add-Computer `
-        -DomainName $DomainName `
-        -Credential $DomainCredential `
-        -Force `
-        -ErrorAction Stop
-} -ArgumentList $DomainName, $DomainCredential `
-    -ErrorAction Stop
+        param ($DomainName, $DomainCredential)
+        Add-Computer `
+            -DomainName $DomainName `
+            -Credential $DomainCredential `
+            -Force `
+            -ErrorAction Stop
+
+    } -ArgumentList $DomainName, $DomainCredential `
+      -ErrorAction Stop
 
 Restart-VMGuest -VMName $VMName -Credential $Credential -CredentialAfter $DomainCredential
 
@@ -208,12 +183,8 @@ Invoke-Command -VMName $VMName `
         'FS-Data-Deduplication'
     )
 
-    # Install each role and include its management tools.
-    foreach ($Role in $Roles) {
-        Write-Host "Installing $Role..."
-        Install-WindowsFeature -Name $Role -IncludeManagementTools -ErrorAction Stop | Out-Null
-    }
-
+    Install-WindowsFeature -Name $Roles -IncludeManagementTools -ErrorAction Stop | Out-Null
+ 
     Write-Host "All Windows Server roles installed!"
 } -ErrorAction Stop
 
