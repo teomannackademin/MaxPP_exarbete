@@ -159,7 +159,7 @@ $DomainControllerReady = Invoke-Command -VMName $VMName `
     -ScriptBlock {
     param ($DomainName, $DNSIP)
 
-    $ProgressPreference ='SilentlyContinue'
+    $ProgressPreference = 'SilentlyContinue'
 
     # Retry DNS discovery and the LDAP connection
     for ($Attempt = 1; $Attempt -le 30; $Attempt++) {
