@@ -2,6 +2,7 @@ param (
     [string]$VMName = 'FSMaxPPFS',
     [string]$DomainName = 'maxpp.local',
     [string]$NetBIOSName = 'MAXPP',
+    [string]$DomainController = 'DCMaxPP.maxpp.local',
     [string]$PCName = 'FSMaxPPFS',
     [string]$IPAddress = '192.168.1.9',
     [string]$Gateway = '192.168.1.1',
@@ -153,47 +154,21 @@ Write-Host "Computer renamed successfully!"
 
 Restart-VMGuest -VMName $VMName -Credential $Credential
 
-# Wait until the file server can reach the DC's LDAP service.
-$DomainControllerReady = Invoke-Command -VMName $VMName `
-    -Credential $Credential `
-    -ScriptBlock {
-    param ($DomainName, $DNSIP)
-
-    $ProgressPreference = 'SilentlyContinue'
-
-    # Retry DNS discovery and the LDAP connection
-    for ($Attempt = 1; $Attempt -le 30; $Attempt++) {
-        $LocatorRecord = Resolve-DnsName "_ldap._tcp.dc._msdcs.$DomainName" `
-            -Type SRV -Server $DNSIP -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-        if ($LocatorRecord -and (Test-NetConnection $DNSIP `
-                    -Port $LocatorRecord.Port -InformationLevel Quiet)) { return $true }
-        Start-Sleep -Seconds 10
-    }
-
-    return $false
-} -ArgumentList $DomainName, $DNSIP `
-    -ErrorAction Stop
-
-# Stop before attempting the domain join if the DC did not become reachable.
-if (-not $DomainControllerReady) {
-    throw 'Domain controller unavailable.'
-}
-
 # Join the file server to the domain.
-Write-Host "Joining domain $DomainName..."
+Write-Host "Joining domain $DomainName through $DomainController..."
 
 Invoke-Command -VMName $VMName `
     -Credential $Credential `
     -ScriptBlock {
-        param ($DomainName, $DomainCredential)
+        param ($DomainName, $DomainController, $DomainCredential)
         Add-Computer `
             -DomainName $DomainName `
+            -Server $DomainController `
             -Credential $DomainCredential `
             -Force `
             -ErrorAction Stop
 
-    } -ArgumentList $DomainName, $DomainCredential `
+    } -ArgumentList $DomainName, $DomainController, $DomainCredential `
       -ErrorAction Stop
 
 Restart-VMGuest -VMName $VMName -Credential $Credential -CredentialAfter $DomainCredential
