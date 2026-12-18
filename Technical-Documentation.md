@@ -36,7 +36,6 @@ The files `Server2022-Base.vhd` and `Win10-Client-Base-ProN.vhd` are created onc
 
 - Switch name: `MaxPP-Switch`
 - Type: Internal
-- DHCP is not provided by the switch configuration.
 
 ### 3.2 Virtual Machine Hardware
 
@@ -133,9 +132,9 @@ Structure:
 
 ```text
 OU=Stockholm,<domain DN>
-|-- OU=Computers
-|-- OU=Users
-`-- OU=Groups
+├── OU=Computers
+├── OU=Users
+└── OU=Groups
 ```
 
 The following computers are moved to `OU=Computers,OU=Stockholm,<domain DN>` when present:
@@ -183,60 +182,7 @@ The following CSV fields are populated on the AD user objects:
 - City
 - Description
 
-## 8. File Server Configuration
-
-### 8.1 Server Configuration
-
-- Server name: FSMaxPPFS
-- Domain membership: `maxpp.local`
-- IP address: 192.168.1.9
-- DNS server: 192.168.1.10
-
-The following Windows features are installed:
-
-- File Server
-- File Server Resource Manager
-- Data Deduplication
-
-### 8.2 Folder Structure
-
-The root folder is `C:\MaxPP`.
-
-```text
-C:\MaxPP
-|-- Consultant
-|-- Economist
-|-- Sales
-|-- IT
-`-- Shared
-```
-
-### 8.3 SMB Share
-
-- Share name: `MaxPP`
-- UNC path: `\\FSMaxPPFS\MaxPP`
-- Folder enumeration mode: Access-based enumeration
-- Share permission for `BUILTIN\Administrators`: Full control
-- Share permission for `MAXPP\Domain Users`: Change
-
-### 8.4 NTFS Permissions
-
-Inheritance is removed from the root and departmental folders.
-
-| Path                  | SYSTEM       | BUILTIN\Administrators | MAXPP\IT     | Other configured access                             |
-| --------------------- | ------------ | ---------------------- | ------------ | --------------------------------------------------- |
-| `C:\MaxPP`            | Full control | Full control           | Full control | `BUILTIN\Users`: Read and execute                   |
-| `C:\MaxPP\Consultant` | Full control | Full control           | Full control | `MAXPP\Consultant`: Modify                          |
-| `C:\MaxPP\Economist`  | Full control | Full control           | Full control | `MAXPP\Economist`: Modify                           |
-| `C:\MaxPP\Sales`      | Full control | Full control           | Full control | `MAXPP\Sales`: Modify                               |
-| `C:\MaxPP\IT`         | Full control | Full control           | Full control | None                                                |
-| `C:\MaxPP\Shared`     | Full control | Full control           | Full control | `MAXPP\Sales`: Modify in the final configured state |
-
-NTFS permissions use object inheritance and container inheritance.
-
-**Implementation note:** `Filestructure.ps1` applies the `C:\MaxPP\Shared` NTFS configuration once for each department and removes inheritance for each run. The final explicit department grant therefore corresponds to the last department in the script's department list, `Sales`. The SMB share grants `MAXPP\Domain Users` Change access.
-
-## 9. Group Policy Configuration
+## 8. Group Policy Configuration
 
 GPO name: **MaxPP-BaselineGPO**
 
@@ -255,6 +201,59 @@ Configured settings:
 The computer inactivity setting corresponds to a five-minute lock timeout. `HideFileExt` set to `0` makes known file extensions visible in File Explorer.
 
 After GPO creation, a forced computer policy update is requested on the file server and all configured clients.
+
+## 9. File Server Configuration
+
+### 9.1 Server Configuration
+
+- Server name: FSMaxPPFS
+- Domain membership: `maxpp.local`
+- IP address: 192.168.1.9
+- DNS server: 192.168.1.10
+
+The following Windows features are installed:
+
+- File Server
+- File Server Resource Manager
+- Data Deduplication
+
+### 9.2 Folder Structure
+
+The root folder is `C:\MaxPP`.
+
+```text
+C:\MaxPP\Consultant
+C:\MaxPP\Economist
+C:\MaxPP\Sales
+C:\MaxPP\IT
+```
+
+### 9.3 SMB Share
+
+- Share name: `MaxPP`
+- UNC path: `\\FSMaxPPFS\MaxPP`
+- Folder enumeration mode: Access-based enumeration
+- Share permission for `BUILTIN\Administrators`: Full control
+- Share permission for `MAXPP\Domain Users`: Change
+
+### 9.4 NTFS Permissions
+
+Inheritance is removed from the root and departmental folders.
+
+| Path                  | SYSTEM       | BUILTIN\Administrators | MAXPP\IT     | Other configured access                             |
+| --------------------- | ------------ | ---------------------- | ------------ | --------------------------------------------------- |
+| `C:\MaxPP`            | Full control | Full control           | Full control | `BUILTIN\Users`: Read and execute                   |
+| `C:\MaxPP\Consultant` | Full control | Full control           | Full control | `MAXPP\Consultant`: Modify                          |
+| `C:\MaxPP\Economist`  | Full control | Full control           | Full control | `MAXPP\Economist`: Modify                           |
+| `C:\MaxPP\Sales`      | Full control | Full control           | Full control | `MAXPP\Sales`: Modify                               |
+| `C:\MaxPP\IT`         | Full control | Full control           | Full control | None                                                |
+| `C:\MaxPP\Shared`     | Full control | Full control           | Full control | `MAXPP\Sales`: Modify in the final configured state |
+
+NTFS permissions use object inheritance and container inheritance.
+
+**Implementation note:** `Filestructure.ps1` applies the `C:\MaxPP\Shared` NTFS configuration once for each department and removes inheritance for each run. The final explicit department grant therefore corresponds to the last department in the script's department list, `Sales`. The SMB share grants `MAXPP\Domain Users` Change access.
+
+
 
 ## 10. Deployment Scripts
 
