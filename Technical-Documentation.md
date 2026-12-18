@@ -24,11 +24,7 @@ The configured client count is selected when `VMconf.ps1` runs. Unused names and
 - Base disk images and installation media under `Diskar`:
   - `WinSrv2022.iso`
   - `Windows10.iso`
-  - `Server2022-Base.vhd`
-  - `Win10-Client-Base-ProN.vhd`
 - PowerShell Direct is used for guest configuration.
-
-The files `Server2022-Base.vhd` and `Win10-Client-Base-ProN.vhd` are created once by the deployment scripts. Existing base disks are reused.
 
 ## 3. Virtualization Configuration
 
